@@ -1,0 +1,201 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Pop Rush</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500&display=swap">
+<style>
+/* Layout: one centered column. Stats bar on top, a square-ish play arena, one button below. */
+:root {
+  --bg: #f3f5f7;
+  --fg: #14202b;
+  --muted: #5d6b78;
+  --panel: #e3e8ec;
+  --accent: #e8503a;
+  --accent-fg: #ffffff;
+  --good: #1f9d6b;
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1820; --fg: #e8eef3; --muted: #8a9aa8; --panel: #1a2631;
+    --accent: #ff6a52; --accent-fg: #14202b; --good: #3ccf94;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1820; --fg: #e8eef3; --muted: #8a9aa8; --panel: #1a2631;
+  --accent: #ff6a52; --accent-fg: #14202b; --good: #3ccf94;
+  color-scheme: dark;
+}
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-body);
+  padding-block: 20px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+h1 { font-family: var(--font-display); font-size: 1.9rem; margin: 0; letter-spacing: -0.02em; text-wrap: balance; }
+.sub { color: var(--muted); margin: 0; font-size: 0.95rem; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.stat { background: var(--panel); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+.stat span { display: block; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.stat b { font-family: var(--font-display); font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.arena {
+  position: relative; width: 100%; aspect-ratio: 1 / 1; max-height: 60vh;
+  background: var(--panel); border-radius: 16px; overflow: hidden;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none;
+}
+.target {
+  position: absolute; border: 0; padding: 0; border-radius: 50%;
+  background: var(--accent); cursor: pointer;
+  transform: translate(-50%, -50%) scale(1);
+  animation: shrink var(--life, 1200ms) linear forwards;
+}
+.target::after { content: ""; position: absolute; inset: 28%; border-radius: 50%; background: var(--accent-fg); opacity: 0.85; }
+.target.hit { animation: pop 180ms ease-out forwards; pointer-events: none; }
+@keyframes shrink { to { transform: translate(-50%, -50%) scale(0.15); opacity: 0.5; } }
+@keyframes pop { to { transform: translate(-50%, -50%) scale(1.6); opacity: 0; } }
+.float { position: absolute; font-family: var(--font-display); font-weight: 700; color: var(--good); pointer-events: none; transform: translate(-50%, -50%); animation: rise 600ms ease-out forwards; }
+@keyframes rise { to { transform: translate(-50%, -140%); opacity: 0; } }
+.overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; padding: 16px; background: color-mix(in srgb, var(--panel) 88%, transparent); }
+.overlay h2 { font-family: var(--font-display); font-size: 1.6rem; margin: 0; }
+.overlay p { margin: 0; color: var(--muted); max-width: 30ch; }
+button.go {
+  font-family: var(--font-display); font-weight: 700; font-size: 1.05rem;
+  background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 12px;
+  padding: 14px 20px; cursor: pointer;
+}
+button.go:focus-visible, .target:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
+.overlay button.go { margin-top: 10px; }
+@media (prefers-reduced-motion: reduce) { .target { animation-duration: 1ms !important; } .float { animation: none; } }
+</style>
+
+<div class="wrap">
+  <div>
+    <h1>Pop Rush</h1>
+    <p class="sub">Tap each dot before it shrinks away. 30 seconds. Chain hits for a combo bonus.</p>
+  </div>
+  <div class="stats">
+    <div class="stat"><span>Time</span><b id="time">30</b></div>
+    <div class="stat"><span>Score</span><b id="score">0</b></div>
+    <div class="stat"><span>Combo</span><b id="combo">x1</b></div>
+    <div class="stat"><span>Best</span><b id="best">0</b></div>
+  </div>
+  <div class="arena" id="arena">
+    <div class="overlay" id="overlay">
+      <h2 id="ovTitle">Ready?</h2>
+      <p id="ovText">Dots get faster as the clock runs down. A miss resets your combo.</p>
+      <button class="go" id="startBtn" type="button">Start game</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var arena = document.getElementById('arena');
+  var overlay = document.getElementById('overlay');
+  var elTime = document.getElementById('time');
+  var elScore = document.getElementById('score');
+  var elCombo = document.getElementById('combo');
+  var elBest = document.getElementById('best');
+  var ovTitle = document.getElementById('ovTitle');
+  var ovText = document.getElementById('ovText');
+  var startBtn = document.getElementById('startBtn');
+
+  var DURATION = 30;
+  var best = 0;
+  try { best = parseInt(localStorage.getItem('pop-rush-best') || '0', 10) || 0; } catch (e) {}
+  elBest.textContent = best;
+
+  var score, combo, timeLeft, running = false, tickTimer, spawnTimer;
+
+  function setCombo() { elCombo.textContent = 'x' + Math.min(combo + 1, 5); }
+
+  function spawn() {
+    if (!running) return;
+    var elapsed = DURATION - timeLeft;
+    var life = Math.max(650, 1300 - elapsed * 22);
+    var size = Math.max(40, 66 - elapsed * 0.6);
+    var rect = arena.getBoundingClientRect();
+    var pad = size / 2 + 6;
+    var x = pad + Math.random() * (rect.width - pad * 2);
+    var y = pad + Math.random() * (rect.height - pad * 2);
+    var t = document.createElement('button');
+    t.type = 'button';
+    t.className = 'target';
+    t.setAttribute('aria-label', 'Dot');
+    t.style.cssText = 'left:' + x + 'px;top:' + y + 'px;width:' + size + 'px;height:' + size + 'px;--life:' + life + 'ms';
+    var done = false;
+    t.addEventListener('pointerdown', function (ev) {
+      ev.preventDefault();
+      if (done || !running) return;
+      done = true;
+      var pts = Math.min(combo + 1, 5);
+      score += pts;
+      combo += 1;
+      elScore.textContent = score;
+      setCombo();
+      var f = document.createElement('div');
+      f.className = 'float';
+      f.textContent = '+' + pts;
+      f.style.cssText = 'left:' + x + 'px;top:' + y + 'px';
+      arena.appendChild(f);
+      setTimeout(function () { f.remove(); }, 650);
+      t.classList.add('hit');
+      setTimeout(function () { t.remove(); }, 200);
+    });
+    t.addEventListener('animationend', function (ev) {
+      if (ev.animationName === 'shrink' && !done) {
+        done = true;
+        combo = 0;
+        setCombo();
+        t.remove();
+      }
+    });
+    arena.appendChild(t);
+    var gap = Math.max(380, 850 - elapsed * 16);
+    spawnTimer = setTimeout(spawn, gap);
+  }
+
+  function clearTargets() {
+    var items = arena.querySelectorAll('.target, .float');
+    for (var i = 0; i < items.length; i++) items[i].remove();
+  }
+
+  function end() {
+    running = false;
+    clearInterval(tickTimer);
+    clearTimeout(spawnTimer);
+    clearTargets();
+    var newBest = score > best;
+    if (newBest) {
+      best = score;
+      elBest.textContent = best;
+      try { localStorage.setItem('pop-rush-best', String(best)); } catch (e) {}
+    }
+    ovTitle.textContent = 'Score: ' + score;
+    ovText.textContent = newBest ? 'New best. Can you beat it?' : 'Best is ' + best + '. Try again?';
+    startBtn.textContent = 'Play again';
+    overlay.hidden = false;
+  }
+
+  function start() {
+    score = 0; combo = 0; timeLeft = DURATION; running = true;
+    elScore.textContent = '0'; elTime.textContent = DURATION; setCombo();
+    overlay.hidden = true;
+    clearTargets();
+    tickTimer = setInterval(function () {
+      timeLeft -= 1;
+      elTime.textContent = timeLeft;
+      if (timeLeft <= 0) end();
+    }, 1000);
+    spawnTimer = setTimeout(spawn, 300);
+  }
+
+  startBtn.addEventListener('click', start);
+})();
+</script>
+
+</body></html>
